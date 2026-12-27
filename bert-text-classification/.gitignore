@@ -88,6 +88,11 @@ experiments/*
 !experiments/.gitkeep
 !experiments/configs/
 !experiments/configs/*.yaml
+!experiments/bert/
+!experiments/bert/*.py
+
+# Generated portable bundles
+artifacts/
 wandb/
 mlruns/
 runs/

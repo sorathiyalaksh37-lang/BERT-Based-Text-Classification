@@ -1,0 +1,23 @@
+# ============================================================
+# Google Colab Training Configuration (Tesla T4 GPU, CUDA)
+# Separate from default.yaml and bert_mps_probe.yaml
+# ============================================================
+
+colab:
+  model_name: bert-base-uncased
+  max_length: 256
+  micro_batch_size: 8
+  gradient_accumulation_steps: 2
+  effective_batch_size: 16
+  val_batch_size: 16
+  num_epochs: 3
+  learning_rate: 2.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1
+  max_grad_norm: 1.0
+  random_seed: 42
+  precision: float32
+  device: cuda
+  num_labels: 2
+  selection_metric: val_f1
+  save_checkpoint: false

@@ -1,0 +1,21 @@
+# ============================================================
+# Controlled MPS Memory Probe Configuration (Step 6.3)
+# Separate from main approved experiments/configs/default.yaml
+# ============================================================
+
+probe:
+  model_name: bert-base-uncased
+  micro_batch_size: 8
+  gradient_accumulation_steps: 2
+  effective_batch_size: 16
+  max_length: 256
+  num_labels: 2
+  learning_rate: 2.0e-5
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  warmup_ratio: 0.1
+  random_seed: 42
+  precision: float32
+  num_micro_batches: 10
+  run_validation: false
+  save_checkpoint: false

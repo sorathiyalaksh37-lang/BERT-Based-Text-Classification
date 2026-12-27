@@ -34,6 +34,18 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "BertDataCollator": ("dataset", "BertDataCollator"),
     "move_batch_to_device": ("dataset", "move_batch_to_device"),
     "create_bert_dataloaders": ("data_loader", "create_bert_dataloaders"),
+    "ID2LABEL": ("model", "ID2LABEL"),
+    "LABEL2ID": ("model", "LABEL2ID"),
+    "count_parameters": ("model", "count_parameters"),
+    "get_model_summary": ("model", "get_model_summary"),
+    "load_bert_classifier": ("model", "load_bert_classifier"),
+    "run_forward_smoke_test": ("model", "run_forward_smoke_test"),
+    "calculate_training_steps": ("trainer", "calculate_training_steps"),
+    "create_optimizer_and_scheduler": ("trainer", "create_optimizer_and_scheduler"),
+    "train_one_epoch": ("trainer", "train_one_epoch"),
+    "evaluate_one_epoch": ("trainer", "evaluate_one_epoch"),
+    "export_history": ("trainer", "export_history"),
+    "BertTrainer": ("trainer", "BertTrainer"),
 }
 
 __all__ = list(_EXPORTS.keys())

@@ -85,4 +85,11 @@ bert:
   random_seed: 42
   num_epochs: 3
   learning_rate: 2.0e-5
+  weight_decay: 0.01
   batch_size: 16
+  max_grad_norm: 1.0
+  optimizer: adamw
+  lr_scheduler: linear
+  warmup_ratio: 0.1
+  gradient_accumulation_steps: 1
+  selection_metric: val_f1

@@ -1,0 +1,249 @@
+{
+  "model_name": "bert-base-uncased",
+  "configured_max_length": 256,
+  "tokenizer_details": {
+    "tokenizer_class": "BertTokenizerFast",
+    "is_fast": true,
+    "vocab_size": 30522,
+    "model_max_length": 512,
+    "special_tokens": {
+      "cls_token": {
+        "token": "[CLS]",
+        "id": 101
+      },
+      "sep_token": {
+        "token": "[SEP]",
+        "id": 102
+      },
+      "pad_token": {
+        "token": "[PAD]",
+        "id": 0
+      },
+      "unk_token": {
+        "token": "[UNK]",
+        "id": 100
+      },
+      "mask_token": {
+        "token": "[MASK]",
+        "id": 103
+      }
+    }
+  },
+  "vocab_size_matches_config": true,
+  "wordpiece_examples": {
+    "unbelievable": [
+      "unbelievable"
+    ],
+    "cinematography": [
+      "cinematography"
+    ],
+    "disappointing": [
+      "disappointing"
+    ],
+    "anti-hero": [
+      "anti",
+      "-",
+      "hero"
+    ],
+    "overacted": [
+      "over",
+      "##act",
+      "##ed"
+    ]
+  },
+  "special_token_sample": {
+    "file_path": "data/raw/aclImdb/train/pos/1258_9.txt",
+    "review_preview": "As usual, Sean Connery does a great job. Lawrence Fishburn is good, but I have a hard time not seeing him as Ike Turner.",
+    "tokens": [
+      "[CLS]",
+      "as",
+      "usual",
+      ",",
+      "sean",
+      "conner",
+      "##y",
+      "does",
+      "a",
+      "great",
+      "job",
+      ".",
+      "lawrence",
+      "fish",
+      "##burn",
+      "is",
+      "good",
+      ",",
+      "but",
+      "i",
+      "have",
+      "a",
+      "hard",
+      "time",
+      "not",
+      "seeing",
+      "him",
+      "as",
+      "ike",
+      "turner",
+      ".",
+      "[SEP]"
+    ],
+    "input_ids": [
+      101,
+      2004,
+      5156,
+      1010,
+      5977,
+      17639,
+      2100,
+      2515,
+      1037,
+      2307,
+      3105,
+      1012,
+      5623,
+      3869,
+      8022,
+      2003,
+      2204,
+      1010,
+      2021,
+      1045,
+      2031,
+      1037,
+      2524,
+      2051,
+      2025,
+      3773,
+      2032,
+      2004,
+      25209,
+      6769,
+      1012,
+      102
+    ]
+  },
+  "train_stats": {
+    "count": 19823,
+    "min": 13,
+    "max": 3047,
+    "mean": 297.87,
+    "median": 223.0,
+    "p75": 362.0,
+    "p90": 584.0,
+    "p95": 759.0,
+    "p99": 1152.8,
+    "exceeding": {
+      "gt_128": {
+        "threshold": 128,
+        "count": 17413,
+        "percentage": 87.84
+      },
+      "gt_256": {
+        "threshold": 256,
+        "count": 8171,
+        "percentage": 41.22
+      },
+      "gt_384": {
+        "threshold": 384,
+        "count": 4499,
+        "percentage": 22.7
+      },
+      "gt_512": {
+        "threshold": 512,
+        "count": 2626,
+        "percentage": 13.25
+      }
+    }
+  },
+  "val_stats": {
+    "count": 4956,
+    "min": 17,
+    "max": 1713,
+    "mean": 298.4,
+    "median": 219.0,
+    "p75": 360.0,
+    "p90": 588.5,
+    "p95": 777.0,
+    "p99": 1129.4,
+    "exceeding": {
+      "gt_128": {
+        "threshold": 128,
+        "count": 4385,
+        "percentage": 88.48
+      },
+      "gt_256": {
+        "threshold": 256,
+        "count": 2045,
+        "percentage": 41.26
+      },
+      "gt_384": {
+        "threshold": 384,
+        "count": 1125,
+        "percentage": 22.7
+      },
+      "gt_512": {
+        "threshold": 512,
+        "count": 675,
+        "percentage": 13.62
+      }
+    }
+  },
+  "train_truncation_256": {
+    "max_length": 256,
+    "total_reviews": 19823,
+    "truncated_count": 8171,
+    "truncated_percentage": 41.22,
+    "retained_count": 11652,
+    "retained_percentage": 58.78,
+    "avg_tokens_removed_among_truncated": 229.02,
+    "max_tokens_removed": 2791,
+    "total_original_tokens": 5904580,
+    "total_retained_tokens": 4033248,
+    "proportion_tokens_retained": 0.6831,
+    "pct_tokens_retained": 68.31
+  },
+  "val_truncation_256": {
+    "max_length": 256,
+    "total_reviews": 4956,
+    "truncated_count": 2045,
+    "truncated_percentage": 41.26,
+    "retained_count": 2911,
+    "retained_percentage": 58.74,
+    "avg_tokens_removed_among_truncated": 230.76,
+    "max_tokens_removed": 1457,
+    "total_original_tokens": 1478854,
+    "total_retained_tokens": 1006959,
+    "proportion_tokens_retained": 0.6809,
+    "pct_tokens_retained": 68.09
+  },
+  "truncated_examples": [
+    {
+      "file_path": "data/raw/aclImdb/train/neg/8949_1.txt",
+      "sentiment": 0,
+      "token_length": 288,
+      "tokens_removed": 32,
+      "preview": "A few weeks ago, I read the classic George Orwell novel, 1984. I was fascinated with it and thought it was one of the best books I've read recently. So when I r"
+    },
+    {
+      "file_path": "data/raw/aclImdb/train/pos/6223_7.txt",
+      "sentiment": 1,
+      "token_length": 407,
+      "tokens_removed": 151,
+      "preview": "From a modern sensibility, it's sometimes hard to watch older films. It's annoying to have to watch the stereotypical wallflower librarian have to take off her "
+    },
+    {
+      "file_path": "data/raw/aclImdb/train/pos/7437_10.txt",
+      "sentiment": 1,
+      "token_length": 657,
+      "tokens_removed": 401,
+      "preview": "Recently, a friend and I were discussing educational and ethical influences when we were growing up in the 1950's versus today. She mentioned Samuel Taylor Cole"
+    }
+  ],
+  "figures": [
+    "/Users/lakshsorathiya/BERT-Based-Text-Classification/bert-text-classification/reports/figures/phase5/step5_2/01_train_vs_val_token_lengths.png",
+    "/Users/lakshsorathiya/BERT-Based-Text-Classification/bert-text-classification/reports/figures/phase5/step5_2/02_token_length_histogram_256.png",
+    "/Users/lakshsorathiya/BERT-Based-Text-Classification/bert-text-classification/reports/figures/phase5/step5_2/03_cumulative_coverage.png",
+    "/Users/lakshsorathiya/BERT-Based-Text-Classification/bert-text-classification/reports/figures/phase5/step5_2/04_truncation_impact_256.png"
+  ]
+}
