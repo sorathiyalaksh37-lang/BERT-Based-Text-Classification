@@ -1,0 +1,46 @@
+# ============================================================
+# BERT-Based Intelligent Text Classification System
+# Exact tested package versions (Python 3.11.15, macOS arm64)
+# ============================================================
+
+# Core Data Processing
+numpy==1.26.4
+pandas==2.3.3
+pyarrow==19.0.1
+
+# Traditional Machine Learning
+scikit-learn==1.9.1
+scipy==1.17.1
+joblib==1.6.0
+
+# Deep Learning & Hugging Face Ecosystem
+torch==2.16.0
+transformers==4.57.6
+datasets==3.6.0
+tokenizers==0.22.2
+accelerate==1.16.0
+evaluate==0.4.6
+
+# Visualization
+matplotlib==3.11.2
+seaborn==0.13.2
+
+# Development & Notebooks
+jupyterlab==4.7.0
+ipykernel==6.31.0
+tqdm==4.70.2
+
+# API & Web Frontend
+fastapi==0.168.5
+uvicorn[standard]==0.58.0
+pydantic==2.14.4
+streamlit==1.69.0
+requests==2.34.2
+
+# Configuration & Utilities
+python-dotenv==1.2.5
+pyyaml==6.0.5
+
+# Testing
+pytest==8.4.2
+httpx==0.29.0

@@ -1,0 +1,108 @@
+# ============================================================
+# Virtual Environments
+# ============================================================
+.venv/
+venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+.conda/
+conda-env/
+
+# ============================================================
+# Python Cache & Bytecode
+# ============================================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg-info/
+.eggs/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ============================================================
+# Jupyter Notebooks & Checkpoints
+# ============================================================
+.ipynb_checkpoints/
+*/.ipynb_checkpoints/*
+*.nbconvert.*
+
+# ============================================================
+# Large Datasets (keep folder structure via .gitkeep)
+# ============================================================
+data/*
+!data/.gitkeep
+*.csv
+*.tsv
+*.parquet
+*.arrow
+*.feather
+*.jsonl
+*.sqlite
+*.db
+*.zip
+*.tar
+*.tar.gz
+*.gz
+
+# ============================================================
+# Model Checkpoints & Artifacts (keep folder structure)
+# ============================================================
+models/*
+!models/.gitkeep
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.onnx
+*.pkl
+*.pickle
+*.joblib
+*.ckpt
+*.h5
+checkpoint-*/
+.cache/huggingface/
+
+# ============================================================
+# Environment Variables & Secrets
+# ============================================================
+.env
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+secrets/
+
+# ============================================================
+# Temporary Experiment & Log Files (keep folder structure)
+# ============================================================
+experiments/*
+!experiments/.gitkeep
+!experiments/configs/
+!experiments/configs/*.yaml
+wandb/
+mlruns/
+runs/
+tensorboard/
+logs/
+*.log
+*.tmp
+*.temp
+*.swp
+*.swo
+
+# ============================================================
+# OS & IDE Files
+# ============================================================
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

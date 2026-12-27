@@ -1,0 +1,31 @@
+# ============================================================
+# Default Experiment Configuration
+# Project: BERT-Based Intelligent Text Classification System
+#
+# NOTE: These are INITIAL configurable baseline settings,
+# NOT final optimized hyperparameters.
+# ============================================================
+
+project:
+  name: bert-text-classification
+  task: binary_sentiment_classification
+
+dataset:
+  name: imdb
+  raw_subdir: data/raw/aclImdb
+  processed_subdir: data/processed
+  num_labels: 2
+  validation_split: 0.10  # 10% of the original training data (initial setting)
+
+model:
+  name: bert-base-uncased
+  max_seq_length: 256     # Initial configurable value (BERT max is 512)
+
+training:
+  batch_size: 16          # Initial configurable value
+  learning_rate: 2.0e-5   # Initial configurable value
+  epochs: 3               # Initial configurable value
+
+reproducibility:
+  seed: 42
+  deterministic: false    # Keep false by default for MPS/CUDA compatibility
