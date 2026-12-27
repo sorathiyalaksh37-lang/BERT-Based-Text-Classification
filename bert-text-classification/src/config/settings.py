@@ -20,6 +20,22 @@ DATA_DIR: Path = PROJECT_ROOT / "data"
 RAW_DATA_DIR: Path = DATA_DIR / "raw"
 IMDB_RAW_DIR: Path = RAW_DATA_DIR / "aclImdb"
 PROCESSED_DATA_DIR: Path = DATA_DIR / "processed"
+STEP3_2_DATA_DIR: Path = PROCESSED_DATA_DIR / "step3_2"
+STEP3_3_DATA_DIR: Path = PROCESSED_DATA_DIR / "step3_3"
+
+# Finalized cleaned dataset paths (Phase 3 – Step 3.5)
+CLEANED_TRAIN_PATH: Path = STEP3_3_DATA_DIR / "train_leakage_safe_cleaned.parquet"
+CLEANED_TRAIN_DEDUP_PATH: Path = STEP3_3_DATA_DIR / "train_deduplicated_cleaned.parquet"
+CLEANED_TEST_OFFICIAL_PATH: Path = STEP3_3_DATA_DIR / "test_official_cleaned.parquet"
+CLEANED_TEST_OVERLAP_FREE_PATH: Path = STEP3_3_DATA_DIR / "test_overlap_free_cleaned.parquet"
+
+# Schema & label conventions
+TEXT_COLUMN: str = "review"
+LABEL_COLUMN: str = "sentiment"
+FILE_PATH_COLUMN: str = "file_path"
+NEGATIVE_LABEL: int = 0
+POSITIVE_LABEL: int = 1
+TEXT_CLEANING_VERSION: str = "conservative_v1"
 
 NOTEBOOKS_DIR: Path = PROJECT_ROOT / "notebooks"
 SRC_DIR: Path = PROJECT_ROOT / "src"

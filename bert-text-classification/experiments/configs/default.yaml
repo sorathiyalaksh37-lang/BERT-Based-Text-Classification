@@ -29,3 +29,15 @@ training:
 reproducibility:
   seed: 42
   deterministic: false    # Keep false by default for MPS/CUDA compatibility
+
+preprocessing:
+  cleaning_version: conservative_v1
+  cleaned_dir: data/processed/step3_3
+  train_path: data/processed/step3_3/train_leakage_safe_cleaned.parquet
+  train_dedup_audit_path: data/processed/step3_3/train_deduplicated_cleaned.parquet
+  test_official_path: data/processed/step3_3/test_official_cleaned.parquet
+  test_overlap_free_path: data/processed/step3_3/test_overlap_free_cleaned.parquet
+  text_column: review
+  label_column: sentiment
+  positive_label: 1
+  negative_label: 0
