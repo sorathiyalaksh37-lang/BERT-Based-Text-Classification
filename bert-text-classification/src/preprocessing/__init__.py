@@ -16,6 +16,7 @@ from src.preprocessing.dataset_loader import (
     load_train_dedup_audit_dataset,
     validate_cleaned_dataset,
 )
+from src.preprocessing.split_utils import prepare_experiment_split
 from src.preprocessing.text_cleaner import (
     clean_dataframe,
     clean_text,
@@ -44,4 +45,5 @@ __all__ = [
     "load_train_dedup_audit_dataset",
     "load_test_official_dataset",
     "load_test_overlap_free_dataset",
+    "prepare_experiment_split",
 ]

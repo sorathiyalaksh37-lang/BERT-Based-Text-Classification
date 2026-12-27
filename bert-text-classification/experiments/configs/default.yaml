@@ -41,3 +41,39 @@ preprocessing:
   label_column: sentiment
   positive_label: 1
   negative_label: 0
+
+traditional_ml:
+  split_ratio_train: 0.80
+  split_ratio_val: 0.20
+  random_seed: 42
+  train_split_path: data/processed/phase4/train.parquet
+  val_split_path: data/processed/phase4/validation.parquet
+  tfidf_max_features: 20000
+  tfidf_ngram_range: [1, 2]
+  tfidf:
+    ngram_range: [1, 2]
+    max_features: 20000
+    min_df: 2
+    max_df: 0.95
+    sublinear_tf: true
+    lowercase: true
+  logistic_regression:
+    max_iter: 1000
+    random_state: 42
+    solver: liblinear
+    class_weight: null
+  naive_bayes:
+    alpha: 1.0
+    fit_prior: true
+    force_alpha: true
+  linear_svm:
+    C: 1.0
+    class_weight: null
+    max_iter: 5000
+    random_state: 42
+  evaluation_metrics:
+    - accuracy
+    - precision
+    - recall
+    - f1
+    - roc_auc

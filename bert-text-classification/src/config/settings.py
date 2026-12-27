@@ -22,12 +22,21 @@ IMDB_RAW_DIR: Path = RAW_DATA_DIR / "aclImdb"
 PROCESSED_DATA_DIR: Path = DATA_DIR / "processed"
 STEP3_2_DATA_DIR: Path = PROCESSED_DATA_DIR / "step3_2"
 STEP3_3_DATA_DIR: Path = PROCESSED_DATA_DIR / "step3_3"
+PHASE4_DATA_DIR: Path = PROCESSED_DATA_DIR / "phase4"
 
 # Finalized cleaned dataset paths (Phase 3 – Step 3.5)
 CLEANED_TRAIN_PATH: Path = STEP3_3_DATA_DIR / "train_leakage_safe_cleaned.parquet"
 CLEANED_TRAIN_DEDUP_PATH: Path = STEP3_3_DATA_DIR / "train_deduplicated_cleaned.parquet"
 CLEANED_TEST_OFFICIAL_PATH: Path = STEP3_3_DATA_DIR / "test_official_cleaned.parquet"
 CLEANED_TEST_OVERLAP_FREE_PATH: Path = STEP3_3_DATA_DIR / "test_overlap_free_cleaned.parquet"
+
+# Phase 4 – Traditional ML experiment split paths (80/20 stratified)
+PHASE4_TRAIN_PATH: Path = PHASE4_DATA_DIR / "train.parquet"
+PHASE4_VAL_PATH: Path = PHASE4_DATA_DIR / "validation.parquet"
+PHASE4_VAL_RATIO: float = 0.20
+PHASE4_TFIDF_MAX_FEATURES: int = 20_000
+PHASE4_TFIDF_NGRAM_RANGE: tuple[int, int] = (1, 2)
+PHASE4_EVAL_METRICS: tuple[str, ...] = ("accuracy", "precision", "recall", "f1", "roc_auc")
 
 # Schema & label conventions
 TEXT_COLUMN: str = "review"
