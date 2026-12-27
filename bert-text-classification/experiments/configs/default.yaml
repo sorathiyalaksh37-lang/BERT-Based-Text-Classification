@@ -77,3 +77,12 @@ traditional_ml:
     - recall
     - f1
     - roc_auc
+
+bert:
+  model_name: bert-base-uncased
+  max_length: 256       # Initial configurable baseline (BERT max is 512)
+  num_labels: 2
+  random_seed: 42
+  num_epochs: 3
+  learning_rate: 2.0e-5
+  batch_size: 16
