@@ -17,7 +17,13 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-from sklearn.metrics import average_precision_score, brier_score_loss, log_loss
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    log_loss,
+    precision_recall_curve,
+    roc_curve,
+)
 
 from src.config.settings import NEGATIVE_LABEL, POSITIVE_LABEL
 from src.evaluation.classification_metrics import compute_binary_metrics
@@ -1183,6 +1189,385 @@ def plot_pr_curve_with_thresholds(
     ax.set_xlabel("Recall")
     ax.set_ylabel("Precision")
     ax.legend(loc="lower left")
+    ax.grid(alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    return out
+
+
+def evaluate_configuration(
+    name: str,
+    y_true: Any,
+    probs: Any,
+    threshold: float,
+    temperature: float = 1.0,
+    n_bins: int = 15,
+) -> dict[str, Any]:
+    """Evaluate one model configuration, separating thresholded classification from probability calibration."""
+    yt_raw = np.asarray(y_true)
+    if yt_raw.ndim != 1 or yt_raw.shape[0] == 0:
+        raise ValueError(f"y_true must be a non-empty 1D array, got shape {yt_raw.shape}")
+    yt = _validate_binary_targets(yt_raw, expected_len=yt_raw.shape[0])
+    p = _validate_probabilities(np.asarray(probs, dtype=np.float64))
+    if p.shape[0] != yt.shape[0]:
+        raise ValueError(f"y_true length {yt.shape[0]} != probs length {p.shape[0]}")
+
+    cls_thr = compute_threshold_metrics(yt, p[:, POSITIVE_LABEL], threshold=threshold)
+    cal_m = compute_calibration_metrics(yt, p, n_bins=n_bins, pos_label=POSITIVE_LABEL)
+    mean_conf = float(np.mean(np.max(p, axis=1)))
+
+    cm = [[cls_thr["tn"], cls_thr["fp"]], [cls_thr["fn"], cls_thr["tp"]]]
+    return {
+        "configuration": name,
+        "temperature": float(temperature),
+        "threshold": float(threshold),
+        "samples_evaluated": int(len(yt)),
+        "classification_metrics": {
+            "accuracy": cls_thr["accuracy"],
+            "precision": cls_thr["precision"],
+            "recall": cls_thr["recall"],
+            "f1": cls_thr["f1"],
+            "specificity": cls_thr["specificity"],
+            "fpr": cls_thr["fpr"],
+            "fnr": cls_thr["fnr"],
+            "tn": cls_thr["tn"],
+            "fp": cls_thr["fp"],
+            "fn": cls_thr["fn"],
+            "tp": cls_thr["tp"],
+            "confusion_matrix": cm,
+        },
+        "probability_calibration_metrics": {
+            "roc_auc": cal_m["roc_auc"],
+            "pr_auc": cal_m["pr_auc"],
+            "ece": cal_m["ece"],
+            "mce": cal_m["mce"],
+            "brier_score": cal_m["brier_score"],
+            "log_loss": cal_m["log_loss"],
+            "mean_confidence": mean_conf,
+            "ece_n_bins": int(n_bins),
+        },
+    }
+
+
+def compare_three_configurations(
+    y_true: Any,
+    baseline_probs: Any,
+    calibrated_probs: Any,
+    temperature: float,
+    optimized_threshold: float,
+    n_bins: int = 15,
+) -> dict[str, Any]:
+    """Compare Configurations A (Original), B (Temp-Scaled), and C (Temp-Scaled + Opt Threshold)."""
+    cfg_a = evaluate_configuration(
+        "Config A: Original BERT (T=1.0, thr=0.50)",
+        y_true,
+        baseline_probs,
+        threshold=0.50,
+        temperature=1.0,
+        n_bins=n_bins,
+    )
+    cfg_b = evaluate_configuration(
+        f"Config B: Temp-Scaled BERT (T={temperature:.4f}, thr=0.50)",
+        y_true,
+        calibrated_probs,
+        threshold=0.50,
+        temperature=temperature,
+        n_bins=n_bins,
+    )
+    cfg_c = evaluate_configuration(
+        f"Config C: Temp-Scaled + Opt Thr (T={temperature:.4f}, thr={optimized_threshold:.2f})",
+        y_true,
+        calibrated_probs,
+        threshold=optimized_threshold,
+        temperature=temperature,
+        n_bins=n_bins,
+    )
+
+    configs = [cfg_a, cfg_b, cfg_c]
+    flat_rows: list[dict[str, Any]] = []
+    for c in configs:
+        cm = c["classification_metrics"]
+        pm = c["probability_calibration_metrics"]
+        flat_rows.append(
+            {
+                "configuration": c["configuration"],
+                "temperature": c["temperature"],
+                "threshold": c["threshold"],
+                "samples_evaluated": c["samples_evaluated"],
+                "accuracy": cm["accuracy"],
+                "precision": cm["precision"],
+                "recall": cm["recall"],
+                "f1": cm["f1"],
+                "specificity": cm["specificity"],
+                "fpr": cm["fpr"],
+                "fnr": cm["fnr"],
+                "tn": cm["tn"],
+                "fp": cm["fp"],
+                "fn": cm["fn"],
+                "tp": cm["tp"],
+                "roc_auc": pm["roc_auc"],
+                "pr_auc": pm["pr_auc"],
+                "ece": pm["ece"],
+                "mce": pm["mce"],
+                "brier_score": pm["brier_score"],
+                "log_loss": pm["log_loss"],
+                "mean_confidence": pm["mean_confidence"],
+            }
+        )
+
+    return {
+        "samples_evaluated": int(cfg_a["samples_evaluated"]),
+        "configurations": configs,
+        "summary_table": flat_rows,
+    }
+
+
+def plot_three_config_classification_metrics(
+    configs: list[dict[str, Any]],
+    output_path: Path | str,
+) -> Path:
+    """Bar chart comparing Accuracy, Precision, Recall, and F1 across 3 configurations."""
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    metrics = ["accuracy", "precision", "recall", "f1"]
+    labels = ["Accuracy", "Precision", "Recall", "F1-Score"]
+    short_names = ["Config A\n(Base 0.50)", "Config B\n(Temp 0.50)", "Config C\n(Temp 0.43)"]
+    colors = ["#c62828", "#1565c0", "#2e7d32"]
+
+    x = np.arange(len(metrics))
+    width = 0.25
+
+    fig, ax = plt.subplots(figsize=(9.5, 5.5))
+    for i, (cfg, name, color) in enumerate(zip(configs, short_names, colors)):
+        vals = [cfg["classification_metrics"][m] for m in metrics]
+        bars = ax.bar(x + (i - 1) * width, vals, width, label=name.replace("\n", " "), color=color, alpha=0.85)
+        for bar in bars:
+            h = bar.get_height()
+            ax.annotate(
+                f"{h:.4f}",
+                xy=(bar.get_x() + bar.get_width() / 2, h),
+                xytext=(0, 3),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=7.5,
+            )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylim(0.85, 0.96)
+    ax.set_ylabel("Score")
+    ax.set_title("Validation Classification Metrics Across Three Configurations")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    return out
+
+
+def plot_three_config_calibration_metrics(
+    configs: list[dict[str, Any]],
+    output_path: Path | str,
+) -> Path:
+    """Bar chart comparing ECE, MCE, Brier score, and Log Loss across 3 configurations."""
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    metrics = ["ece", "mce", "brier_score", "log_loss"]
+    labels = ["ECE (15 bins)", "MCE (15 bins)", "Brier Score", "Log Loss"]
+    short_names = ["Config A (Base 0.50)", "Config B (Temp 0.50)", "Config C (Temp 0.43)"]
+    colors = ["#c62828", "#1565c0", "#2e7d32"]
+
+    x = np.arange(len(metrics))
+    width = 0.25
+
+    fig, ax = plt.subplots(figsize=(9.5, 5.5))
+    for i, (cfg, name, color) in enumerate(zip(configs, short_names, colors)):
+        vals = [cfg["probability_calibration_metrics"][m] for m in metrics]
+        bars = ax.bar(x + (i - 1) * width, vals, width, label=name, color=color, alpha=0.85)
+        for bar in bars:
+            h = bar.get_height()
+            ax.annotate(
+                f"{h:.4f}",
+                xy=(bar.get_x() + bar.get_width() / 2, h),
+                xytext=(0, 3),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=7.5,
+            )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(labels)
+    ax.set_ylabel("Error / Loss (lower is better)")
+    ax.set_title("Validation Probability Calibration Metrics Across Three Configurations")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    return out
+
+
+def plot_three_config_confusion_matrices(
+    configs: list[dict[str, Any]],
+    output_path: Path | str,
+) -> Path:
+    """Side-by-side heatmaps of the three confusion matrices."""
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    titles = [
+        "Config A: Original (thr=0.50)",
+        "Config B: Temp-Scaled (thr=0.50)",
+        "Config C: Temp-Scaled (thr=0.43)",
+    ]
+
+    fig, axes = plt.subplots(1, 3, figsize=(13, 4.2))
+    for ax, cfg, title in zip(axes, configs, titles):
+        cm = np.asarray(cfg["classification_metrics"]["confusion_matrix"])
+        ax.imshow(cm, cmap="Blues")
+        ax.set_title(title, fontsize=10)
+        ax.set_xticks([0, 1])
+        ax.set_yticks([0, 1])
+        ax.set_xticklabels(["Pred 0", "Pred 1"])
+        ax.set_yticklabels(["True 0", "True 1"])
+        thresh = cm.max() / 2.0
+        for r in range(2):
+            for c in range(2):
+                ax.text(
+                    c,
+                    r,
+                    f"{cm[r, c]}",
+                    ha="center",
+                    va="center",
+                    color="white" if cm[r, c] > thresh else "black",
+                    fontsize=11,
+                    fontweight="bold",
+                )
+    fig.suptitle("Validation Confusion Matrices Across Three Configurations", y=1.02)
+    fig.tight_layout()
+    fig.savefig(out, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+    return out
+
+
+def plot_three_config_fp_fn(
+    configs: list[dict[str, Any]],
+    output_path: Path | str,
+) -> Path:
+    """Bar chart comparing False Positives and False Negatives across 3 configurations."""
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    short_names = ["Config A\n(Base 0.50)", "Config B\n(Temp 0.50)", "Config C\n(Temp 0.43)"]
+    fps = [c["classification_metrics"]["fp"] for c in configs]
+    fns = [c["classification_metrics"]["fn"] for c in configs]
+
+    x = np.arange(len(configs))
+    width = 0.35
+
+    fig, ax = plt.subplots(figsize=(8, 5))
+    b1 = ax.bar(x - width / 2, fps, width, label="False Positives (FP)", color="#c62828", alpha=0.85)
+    b2 = ax.bar(x + width / 2, fns, width, label="False Negatives (FN)", color="#1565c0", alpha=0.85)
+    for bars in (b1, b2):
+        for bar in bars:
+            h = bar.get_height()
+            ax.annotate(
+                f"{int(h)}",
+                xy=(bar.get_x() + bar.get_width() / 2, h),
+                xytext=(0, 3),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=9,
+            )
+
+    ax.set_xticks(x)
+    ax.set_xticklabels(short_names)
+    ax.set_ylabel("Validation Error Count")
+    ax.set_title("False Positives vs. False Negatives Across Three Configurations")
+    ax.legend()
+    ax.grid(axis="y", alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    return out
+
+
+def plot_three_config_roc_pr(
+    y_true: np.ndarray,
+    baseline_pos_prob: np.ndarray,
+    calibrated_pos_prob: np.ndarray,
+    configs: list[dict[str, Any]],
+    output_path: Path | str,
+) -> Path:
+    """Plot ROC and PR curves using continuous probabilities (Config A vs Config B/C)."""
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    fpr_a, tpr_a, _ = roc_curve(y_true, baseline_pos_prob)
+    fpr_b, tpr_b, _ = roc_curve(y_true, calibrated_pos_prob)
+    prec_a, rec_a, _ = precision_recall_curve(y_true, baseline_pos_prob)
+    prec_b, rec_b, _ = precision_recall_curve(y_true, calibrated_pos_prob)
+
+    pm_a = configs[0]["probability_calibration_metrics"]
+    pm_b = configs[1]["probability_calibration_metrics"]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 5))
+    ax1.plot(fpr_a, tpr_a, color="#c62828", linewidth=2, label=f"Config A (AUC={pm_a['roc_auc']:.4f})")
+    ax1.plot(fpr_b, tpr_b, "--", color="#1565c0", linewidth=2, label=f"Config B/C (AUC={pm_b['roc_auc']:.4f})")
+    ax1.plot([0, 1], [0, 1], ":", color="#555555")
+    ax1.set_title("ROC Curve (Continuous Probabilities)")
+    ax1.set_xlabel("False Positive Rate")
+    ax1.set_ylabel("True Positive Rate")
+    ax1.legend(loc="lower right")
+    ax1.grid(alpha=0.25)
+
+    ax2.plot(rec_a, prec_a, color="#c62828", linewidth=2, label=f"Config A (PR-AUC={pm_a['pr_auc']:.4f})")
+    ax2.plot(rec_b, prec_b, "--", color="#1565c0", linewidth=2, label=f"Config B/C (PR-AUC={pm_b['pr_auc']:.4f})")
+    ax2.set_title("Precision–Recall Curve (Continuous Probabilities)")
+    ax2.set_xlabel("Recall")
+    ax2.set_ylabel("Precision")
+    ax2.legend(loc="lower left")
+    ax2.grid(alpha=0.25)
+
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+    return out
+
+
+def plot_three_config_confidence_distributions(
+    baseline_conf: np.ndarray,
+    calibrated_conf: np.ndarray,
+    output_path: Path | str,
+) -> Path:
+    """Compare confidence distributions for Config A vs Config B/C."""
+    out = Path(output_path)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    bins = np.linspace(0.5, 1.0, 21)
+
+    fig, ax = plt.subplots(figsize=(8.5, 5))
+    ax.hist(
+        baseline_conf,
+        bins=bins,
+        alpha=0.55,
+        color="#c62828",
+        edgecolor="white",
+        label=f"Config A: Original (mean={np.mean(baseline_conf):.4f})",
+    )
+    ax.hist(
+        calibrated_conf,
+        bins=bins,
+        alpha=0.55,
+        color="#1565c0",
+        edgecolor="white",
+        label=f"Config B/C: Temp-Scaled (mean={np.mean(calibrated_conf):.4f})",
+    )
+    ax.set_title("Prediction Confidence Distribution: Config A vs. Config B & C")
+    ax.set_xlabel("Prediction Confidence (max softmax probability)")
+    ax.set_ylabel("Number of Validation Reviews")
+    ax.legend()
     ax.grid(alpha=0.25)
     fig.tight_layout()
     fig.savefig(out, dpi=150)

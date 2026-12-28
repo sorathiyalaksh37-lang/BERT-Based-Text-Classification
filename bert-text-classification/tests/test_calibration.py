@@ -12,12 +12,14 @@ from src.evaluation.calibration import (
     analyze_confidence,
     analyze_high_confidence_errors,
     compare_calibration,
+    compare_three_configurations,
     compute_brier_score,
     compute_calibration_metrics,
     compute_ece,
     compute_log_loss,
     compute_pr_auc,
     compute_threshold_metrics,
+    evaluate_configuration,
     plot_confidence_distribution,
     plot_confidence_vs_correctness,
     plot_reliability_diagram,
@@ -251,4 +253,63 @@ def test_threshold_validation_errors() -> None:
     with pytest.raises(ValueError):
         compute_threshold_metrics([0, 2], [0.2, 0.8], threshold=0.5)
     with pytest.raises(ValueError):
-        compute_threshold_metrics([0, 1], [0.2], threshold=0.5) > 0
+        compute_threshold_metrics([0, 1], [0.2], threshold=0.5)
+
+
+def test_compare_three_configurations_and_charts(tmp_path: Path) -> None:
+    from src.evaluation.calibration import (
+        plot_three_config_calibration_metrics,
+        plot_three_config_classification_metrics,
+        plot_three_config_confidence_distributions,
+        plot_three_config_confusion_matrices,
+        plot_three_config_fp_fn,
+        plot_three_config_roc_pr,
+    )
+
+    rng = np.random.default_rng(11)
+    raw = rng.normal(loc=0.0, scale=3.5, size=(100, 2))
+    labels = (raw[:, 1] > raw[:, 0]).astype(int)
+    flip = rng.choice(100, size=12, replace=False)
+    labels[flip] = 1 - labels[flip]
+
+    base_probs = TemperatureScaler(temperature=1.0).predict_proba(raw)
+    cal_scaler = TemperatureScaler().fit(raw, labels)
+    cal_probs = cal_scaler.predict_proba(raw)
+
+    base_copy = base_probs.copy()
+    cal_copy = cal_probs.copy()
+
+    comp = compare_three_configurations(
+        y_true=labels,
+        baseline_probs=base_probs,
+        calibrated_probs=cal_probs,
+        temperature=cal_scaler.temperature,
+        optimized_threshold=0.43,
+        n_bins=15,
+    )
+    assert np.array_equal(base_probs, base_copy)
+    assert np.array_equal(cal_probs, cal_copy)
+    assert comp["samples_evaluated"] == 100
+    assert len(comp["configurations"]) == 3
+
+    a, b, c = comp["configurations"]
+    # Config A and B share identical thresholded classification metrics
+    assert a["classification_metrics"]["confusion_matrix"] == b["classification_metrics"]["confusion_matrix"]
+    # Config B and C share identical probability calibration metrics
+    assert b["probability_calibration_metrics"]["ece"] == pytest.approx(c["probability_calibration_metrics"]["ece"])
+    assert b["probability_calibration_metrics"]["brier_score"] == pytest.approx(
+        c["probability_calibration_metrics"]["brier_score"]
+    )
+    assert b["probability_calibration_metrics"]["roc_auc"] == pytest.approx(
+        c["probability_calibration_metrics"]["roc_auc"]
+    )
+
+    paths = [
+        plot_three_config_classification_metrics(comp["configurations"], tmp_path / "1.png"),
+        plot_three_config_calibration_metrics(comp["configurations"], tmp_path / "2.png"),
+        plot_three_config_confusion_matrices(comp["configurations"], tmp_path / "3.png"),
+        plot_three_config_fp_fn(comp["configurations"], tmp_path / "4.png"),
+        plot_three_config_roc_pr(labels, base_probs[:, 1], cal_probs[:, 1], comp["configurations"], tmp_path / "5.png"),
+        plot_three_config_confidence_distributions(np.max(base_probs, axis=1), np.max(cal_probs, axis=1), tmp_path / "6.png"),
+    ]
+    assert all(p.is_file() and p.stat().st_size > 0 for p in paths) > 0
