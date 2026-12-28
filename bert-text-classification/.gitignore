@@ -93,6 +93,7 @@ experiments/*
 
 # Generated portable bundles
 artifacts/
+pre-trained/
 wandb/
 mlruns/
 runs/

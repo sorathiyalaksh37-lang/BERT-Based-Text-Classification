@@ -1,0 +1,22 @@
+approved_run:
+  model_name: bert-base-uncased
+  micro_batch_size: 8
+  gradient_accumulation_steps: 2
+  effective_batch_size: 16
+  val_batch_size: 16
+  max_length: 256
+  num_labels: 2
+  learning_rate: 2.0e-05
+  weight_decay: 0.01
+  max_grad_norm: 1.0
+  warmup_ratio: 0.1
+  num_epochs: 3
+  random_seed: 42
+  precision: float32
+  device: cuda
+  selection_metric: val_f1
+  save_checkpoint: true
+  checkpoint_dir: /content/drive/MyDrive/BERT_Classification_Project/training_run_2/best_checkpoint
+  output_dir: /content/drive/MyDrive/BERT_Classification_Project/training_run_2/training_results
+  figures_dir: /content/drive/MyDrive/BERT_Classification_Project/training_run_2/figures
+  source_probe_config: experiments/configs/bert_colab.yaml

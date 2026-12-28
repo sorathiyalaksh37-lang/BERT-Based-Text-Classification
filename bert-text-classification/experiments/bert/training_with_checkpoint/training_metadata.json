@@ -1,0 +1,108 @@
+{
+  "experiment": "phase6_step6_5_bert_fine_tuning_cuda",
+  "model_name": "bert-base-uncased",
+  "precision": "float32",
+  "device": "cuda",
+  "random_seed": 42,
+  "approved_run_config": {
+    "model_name": "bert-base-uncased",
+    "micro_batch_size": 8,
+    "gradient_accumulation_steps": 2,
+    "effective_batch_size": 16,
+    "val_batch_size": 16,
+    "max_length": 256,
+    "num_labels": 2,
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "max_grad_norm": 1.0,
+    "warmup_ratio": 0.1,
+    "num_epochs": 3,
+    "random_seed": 42,
+    "precision": "float32",
+    "device": "cuda",
+    "selection_metric": "val_f1",
+    "save_checkpoint": true,
+    "checkpoint_dir": "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/best_checkpoint",
+    "output_dir": "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/training_results",
+    "figures_dir": "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/figures",
+    "source_probe_config": "experiments/configs/bert_colab.yaml"
+  },
+  "optimizer_info": {
+    "optimizer": "AdamW",
+    "lr_scheduler": "linear_with_warmup",
+    "learning_rate": 2e-05,
+    "weight_decay": 0.01,
+    "total_steps": 3717,
+    "warmup_steps": 371,
+    "decay_param_tensors": 77,
+    "no_decay_param_tensors": 124
+  },
+  "dataloader_metadata": {
+    "model_name": "bert-base-uncased",
+    "max_length": 256,
+    "batch_size": 8,
+    "random_seed": 42,
+    "num_workers": 0,
+    "padding_mode": "dynamic",
+    "pad_token_id": 0,
+    "train_size": 19823,
+    "val_size": 4956,
+    "train_batches": 2478,
+    "val_batches": 310,
+    "train_observed_max_length": 256,
+    "val_observed_max_length": 256,
+    "device": "cuda",
+    "val_batch_size": 16
+  },
+  "best_epoch": 3,
+  "best_selection_metric": "val_f1",
+  "best_val_f1": 0.915423,
+  "total_duration_sec": 2880.35,
+  "started_at_utc": "2026-12-28T12:19:39.112687+00:00",
+  "finished_at_utc": "2026-12-28T13:07:39.461469+00:00",
+  "memory_observations": [
+    {
+      "epoch": 1,
+      "after_train_mps_mb": null,
+      "after_train_swap_mb": null,
+      "after_val_mps_mb": null,
+      "after_val_swap_mb": null
+    },
+    {
+      "epoch": 2,
+      "after_train_mps_mb": null,
+      "after_train_swap_mb": null,
+      "after_val_mps_mb": null,
+      "after_val_swap_mb": null
+    },
+    {
+      "epoch": 3,
+      "after_train_mps_mb": null,
+      "after_train_swap_mb": null,
+      "after_val_mps_mb": null,
+      "after_val_swap_mb": null
+    }
+  ],
+  "checkpoint_saved": true,
+  "checkpoint_dir": "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/best_checkpoint",
+  "checkpoint_metadata_path": "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/best_checkpoint/checkpoint_metadata.json",
+  "test_datasets_accessed": false,
+  "artifacts": {
+    "history_csv": "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/training_results/training_history.csv",
+    "history_json": "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/training_results/training_history.json",
+    "config_snapshot_yaml": "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/training_results/training_config_snapshot.yaml",
+    "figures": [
+      "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/figures/01_train_vs_val_loss.png",
+      "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/figures/02_val_metrics_by_epoch.png",
+      "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/figures/03_val_roc_auc_by_epoch.png",
+      "/content/drive/MyDrive/BERT_Classification_Project/training_run_2/figures/04_learning_rate_by_epoch.png"
+    ]
+  },
+  "versions": {
+    "python": "3.13.18",
+    "torch": "2.14.1+cu130",
+    "transformers": "4.57.6",
+    "numpy": "2.4.6",
+    "pandas": "2.2.3"
+  }
+}

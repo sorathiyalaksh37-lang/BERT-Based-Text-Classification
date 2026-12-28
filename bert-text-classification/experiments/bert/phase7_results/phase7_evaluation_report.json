@@ -1,0 +1,49 @@
+{
+    "phase": "Phase 7 - Model Evaluation",
+    "dataset": "IMDb validation dataset",
+    "samples_evaluated": 4956,
+    "official_test_dataset_accessed": false,
+    "bert_metrics": {
+        "accuracy": 0.9142,
+        "precision": 0.9069,
+        "recall": 0.9241,
+        "f1_score": 0.9154,
+        "roc_auc": 0.9715,
+        "pr_auc": 0.9713,
+        "ece": 0.0734
+    },
+    "confusion_matrix": {
+        "true_negative": 2231,
+        "false_positive": 236,
+        "false_negative": 189,
+        "true_positive": 2300
+    },
+    "error_analysis": {
+        "correct_predictions": 4531,
+        "incorrect_predictions": 425,
+        "high_confidence_errors": 359,
+        "interpretation": [
+            "Model struggles with mixed sentiment.",
+            "Some reviews contain positive and negative opinions.",
+            "Irony and context can cause classification errors.",
+            "High-confidence errors indicate calibration concerns."
+        ]
+    },
+    "traditional_model_comparison": {
+        "file": "model_comparison.csv",
+        "note": "Some traditional model metrics are unavailable. Only verified metrics are included."
+    },
+    "charts": [
+        "figures/01_confusion_matrix.png",
+        "figures/02_roc_curve.png",
+        "figures/03_precision_recall_curve.png",
+        "figures/04_confidence_distribution.png",
+        "figures/05_confidence_reliability.png"
+    ],
+    "limitations": [
+        "Evaluation used validation data only.",
+        "Official IMDb test dataset remains untouched.",
+        "Traditional ML comparison has incomplete metrics.",
+        "Confidence calibration needs further investigation."
+    ]
+}

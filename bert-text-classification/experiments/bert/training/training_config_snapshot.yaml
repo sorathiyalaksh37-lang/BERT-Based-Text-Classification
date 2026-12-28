@@ -13,5 +13,6 @@ approved_run:
   num_epochs: 3
   random_seed: 42
   precision: float32
+  device: cuda
   selection_metric: val_f1
-  source_probe_config: /Users/lakshsorathiya/BERT-Based-Text-Classification/bert-text-classification/experiments/configs/bert_mps_probe.yaml
+  source_probe_config: experiments/configs/bert_colab.yaml
