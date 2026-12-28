@@ -46,6 +46,9 @@ _EXPORTS: dict[str, tuple[str, str]] = {
     "evaluate_one_epoch": ("trainer", "evaluate_one_epoch"),
     "export_history": ("trainer", "export_history"),
     "BertTrainer": ("trainer", "BertTrainer"),
+    "METADATA_FILENAME": ("checkpointing", "METADATA_FILENAME"),
+    "save_best_checkpoint": ("checkpointing", "save_best_checkpoint"),
+    "load_best_checkpoint": ("checkpointing", "load_best_checkpoint"),
 }
 
 __all__ = list(_EXPORTS.keys())

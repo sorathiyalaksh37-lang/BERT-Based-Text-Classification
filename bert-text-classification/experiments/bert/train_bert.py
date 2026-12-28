@@ -46,9 +46,11 @@ from src.config.settings import (
     REPORTS_DIR,
 )
 from src.models.bert.bert_config import load_bert_experiment_config
+from src.models.bert.checkpointing import save_best_checkpoint
 from src.models.bert.data_loader import create_bert_dataloaders
 from src.models.bert.dataset import move_batch_to_device
 from src.models.bert.model import get_model_summary, load_bert_classifier
+from src.models.bert.tokenizer_analysis import load_bert_tokenizer
 from src.models.bert.trainer import (
     _extract_model_inputs,
     calculate_training_steps,
@@ -144,6 +146,10 @@ def _load_approved_run_config(
         "precision": str(sec["precision"]),
         "device": sec.get("device"),
         "selection_metric": str(sec.get("selection_metric", base_cfg.get("selection_metric", "val_f1"))),
+        "save_checkpoint": bool(sec.get("save_checkpoint", False)),
+        "checkpoint_dir": sec.get("checkpoint_dir"),
+        "output_dir": sec.get("output_dir"),
+        "figures_dir": sec.get("figures_dir"),
         "source_probe_config": str(p_path),
     }
 
@@ -335,6 +341,15 @@ def run_bert_fine_tuning(
     wall_t0 = time.perf_counter()
 
     run_cfg = _load_approved_run_config(probe_config_path, default_config_path)
+    if run_cfg.get("output_dir") and Path(output_dir) == DEFAULT_OUTPUT_DIR:
+        out_dir = Path(run_cfg["output_dir"])
+        out_dir.mkdir(parents=True, exist_ok=True)
+    if run_cfg.get("figures_dir") and Path(figures_dir) == DEFAULT_FIGURES_DIR:
+        fig_dir = Path(run_cfg["figures_dir"])
+    save_ckpt = bool(run_cfg.get("save_checkpoint", False))
+    ckpt_dir = Path(run_cfg["checkpoint_dir"]) if run_cfg.get("checkpoint_dir") else None
+    if save_ckpt and ckpt_dir is None:
+        raise ValueError("checkpoint_dir must be specified when save_checkpoint=True")
     seed = run_cfg["random_seed"]
     set_seed(seed)
 
@@ -368,8 +383,10 @@ def run_bert_fine_tuning(
     )
 
     # 2. Build DataLoaders (train micro_batch_size=8 -> 2,478 batches; val batch_size=16 -> 310 batches)
+    tokenizer = load_bert_tokenizer(model_name=run_cfg["model_name"])
     train_loader, val_loader_bs8, dl_meta = create_bert_dataloaders(
         config_path=default_config_path,
+        tokenizer=tokenizer,
         batch_size=run_cfg["micro_batch_size"],
         max_length=run_cfg["max_length"],
         random_seed=seed,
@@ -413,11 +430,12 @@ def run_bert_fine_tuning(
     snapshot_path = out_dir / "training_config_snapshot.yaml"
     snapshot_path.write_text(yaml.safe_dump({"approved_run": run_cfg}, sort_keys=False), encoding="utf-8")
 
-    # 4. Run 3 epochs (NO checkpoint saving)
+    # 4. Run 3 epochs (optionally saving best checkpoint on val_f1 improvement)
     history: list[dict[str, Any]] = []
     mem_snapshots: list[dict[str, Any]] = []
     best_score = float("-inf")
     best_epoch: int | None = None
+    best_ckpt_meta_path: str | None = None
     sel_metric = run_cfg["selection_metric"]
 
     for epoch in range(1, run_cfg["num_epochs"] + 1):
@@ -482,6 +500,22 @@ def run_bert_fine_tuning(
         if metric_val > best_score:
             best_score = metric_val
             best_epoch = epoch
+            if save_ckpt and ckpt_dir is not None:
+                meta_p = save_best_checkpoint(
+                    model=model,
+                    tokenizer=tokenizer,
+                    checkpoint_dir=ckpt_dir,
+                    epoch=epoch,
+                    metric_name=sel_metric,
+                    metric_value=best_score,
+                    extra_metadata={"epoch_metrics": record},
+                )
+                best_ckpt_meta_path = str(meta_p)
+                print(
+                    f"  >> NEW BEST {sel_metric}={best_score:.6f} at Epoch {epoch} "
+                    f"— saved checkpoint to {ckpt_dir}",
+                    flush=True,
+                )
 
         print(
             f"EPOCH {epoch}/{run_cfg['num_epochs']} SUMMARY | "
@@ -501,7 +535,7 @@ def run_bert_fine_tuning(
     saved_figs = generate_training_plots(history, fig_dir)
 
     metadata = {
-        "experiment": "phase6_step6_3_bert_fine_tuning_mps",
+        "experiment": f"phase6_step6_5_bert_fine_tuning_{device.type}" if save_ckpt else f"phase6_step6_3_bert_fine_tuning_{device.type}",
         "model_name": run_cfg["model_name"],
         "precision": run_cfg["precision"],
         "device": str(device),
@@ -516,7 +550,9 @@ def run_bert_fine_tuning(
         "started_at_utc": start_ts,
         "finished_at_utc": end_ts,
         "memory_observations": mem_snapshots,
-        "checkpoint_saved": False,
+        "checkpoint_saved": bool(best_ckpt_meta_path is not None),
+        "checkpoint_dir": str(ckpt_dir) if best_ckpt_meta_path is not None else None,
+        "checkpoint_metadata_path": best_ckpt_meta_path,
         "test_datasets_accessed": False,
         "artifacts": {
             "history_csv": str(csv_path),
@@ -535,8 +571,9 @@ def run_bert_fine_tuning(
     meta_path = out_dir / "training_metadata.json"
     meta_path.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
-    print("\n=== STEP 6.3 TRAINING COMPLETE (NO CHECKPOINT SAVED) ===", flush=True)
+    print("\n=== TRAINING COMPLETE ===", flush=True)
     print(f"Best epoch ({sel_metric}): Epoch {best_epoch} ({best_score:.6f})", flush=True)
+    print(f"Checkpoint saved: {bool(best_ckpt_meta_path is not None)} ({ckpt_dir})", flush=True)
     print(f"Total duration: {total_wall_sec:.2f} s ({total_wall_sec/60.0:.2f} min)", flush=True)
     return metadata
 

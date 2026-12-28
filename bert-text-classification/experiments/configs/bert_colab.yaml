@@ -20,4 +20,7 @@ colab:
   device: cuda
   num_labels: 2
   selection_metric: val_f1
-  save_checkpoint: false
+  save_checkpoint: true
+  checkpoint_dir: models/bert/best_checkpoint
+  output_dir: experiments/bert/training_with_checkpoint
+  figures_dir: reports/figures/phase6/step6_5_checkpoint_run

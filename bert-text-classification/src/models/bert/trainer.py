@@ -23,11 +23,12 @@ import pandas as pd
 import torch
 from torch.optim import AdamW
 from torch.utils.data import DataLoader
-from transformers import PreTrainedModel, get_linear_schedule_with_warmup
+from transformers import PreTrainedModel, PreTrainedTokenizerBase, get_linear_schedule_with_warmup
 
 from src.config.settings import DEFAULT_CONFIG_PATH, POSITIVE_LABEL
 from src.evaluation.classification_metrics import compute_binary_metrics
 from src.models.bert.bert_config import load_bert_experiment_config
+from src.models.bert.checkpointing import save_best_checkpoint
 from src.models.bert.dataset import move_batch_to_device
 from src.utils.reproducibility import get_device
 
@@ -278,7 +279,9 @@ def export_history(history: list[dict[str, Any]], output_path: Path | str) -> Pa
 class BertTrainer:
     """High-level BERT training/validation orchestrator with best-metric tracking.
 
-    Note: Checkpoint saving is intentionally omitted in Step 6.2 (deferred to Step 6.5).
+    Supports optional best-model checkpoint saving based on ``selection_metric``
+    (default: ``val_f1``) whenever ``save_checkpoint=True`` and ``tokenizer``
+    + ``checkpoint_dir`` are provided.
     """
 
     def __init__(
@@ -295,6 +298,9 @@ class BertTrainer:
         warmup_ratio: float | None = None,
         gradient_accumulation_steps: int | None = None,
         selection_metric: str | None = None,
+        tokenizer: PreTrainedTokenizerBase | None = None,
+        checkpoint_dir: Path | str | None = None,
+        save_checkpoint: bool = False,
     ) -> None:
         cfg = load_bert_experiment_config(config_path)
 
@@ -315,6 +321,14 @@ class BertTrainer:
         self.selection_metric = str(
             selection_metric if selection_metric is not None else cfg.get("selection_metric", "val_f1")
         )
+        self.tokenizer = tokenizer
+        self.checkpoint_dir = Path(checkpoint_dir) if checkpoint_dir is not None else None
+        self.save_checkpoint = bool(save_checkpoint)
+
+        if self.save_checkpoint and (self.tokenizer is None or self.checkpoint_dir is None):
+            raise ValueError(
+                "Both tokenizer and checkpoint_dir must be provided when save_checkpoint=True"
+            )
 
         self.model.to(self.device)
 
@@ -335,6 +349,7 @@ class BertTrainer:
         self.history: list[dict[str, Any]] = []
         self.best_score: float = float("-inf")
         self.best_epoch: int | None = None
+        self.best_checkpoint_meta_path: Path | None = None
 
     def fit(self) -> list[dict[str, Any]]:
         """Run training and validation for ``self.num_epochs`` epochs."""
@@ -373,5 +388,15 @@ class BertTrainer:
             if metric_val is not None and float(metric_val) > self.best_score:
                 self.best_score = float(metric_val)
                 self.best_epoch = epoch
+                if self.save_checkpoint and self.tokenizer is not None and self.checkpoint_dir is not None:
+                    self.best_checkpoint_meta_path = save_best_checkpoint(
+                        model=self.model,
+                        tokenizer=self.tokenizer,
+                        checkpoint_dir=self.checkpoint_dir,
+                        epoch=epoch,
+                        metric_name=self.selection_metric,
+                        metric_value=self.best_score,
+                        extra_metadata={"epoch_metrics": record},
+                    )
 
         return self.history
