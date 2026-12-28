@@ -1,20 +1,28 @@
 """BERT inference and raw-logit extraction utilities for fine-tuned checkpoints.
 
-Reuses ``load_best_checkpoint``, ``clean_text``, ``tokenize_batch``, and
-``move_batch_to_device``. Does not retrain models or access test datasets.
+Reuses ``load_best_checkpoint``, ``TemperatureScaler``, ``clean_text``,
+``tokenize_batch``, and ``move_batch_to_device``. Does not retrain models,
+modify checkpoints, or access test datasets.
 """
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Any, Sequence, Union
 
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
-from transformers import PreTrainedModel, PreTrainedTokenizerBase
+from transformers import PreTrainedModel
 
-from src.config.settings import DEFAULT_MAX_SEQ_LENGTH, MODELS_DIR, POSITIVE_LABEL
+from src.config.settings import (
+    DEFAULT_MAX_SEQ_LENGTH,
+    EXPERIMENTS_DIR,
+    MODELS_DIR,
+    POSITIVE_LABEL,
+)
+from src.evaluation.calibration import TemperatureScaler
 from src.models.bert.checkpointing import load_best_checkpoint
 from src.models.bert.dataset import move_batch_to_device
 from src.models.bert.tokenization import tokenize_batch
@@ -22,7 +30,64 @@ from src.preprocessing.text_cleaner import clean_text
 from src.utils.reproducibility import get_device
 
 DEFAULT_BERT_CHECKPOINT_DIR: Path = MODELS_DIR / "bert" / "best_checkpoint"
+DEFAULT_TEMPERATURE_SCALER_PATH: Path = (
+    EXPERIMENTS_DIR / "bert" / "phase8_calibration" / "temperature_scaling" / "temperature_scaler.json"
+)
+DEFAULT_SELECTED_THRESHOLD_PATH: Path = (
+    EXPERIMENTS_DIR / "bert" / "phase8_calibration" / "threshold_optimization" / "selected_threshold.json"
+)
 LABEL_TO_TEXT: dict[int, str] = {0: "NEGATIVE", 1: "POSITIVE"}
+
+
+def load_calibration_settings(
+    scaler_path: Path | str = DEFAULT_TEMPERATURE_SCALER_PATH,
+    threshold_path: Path | str = DEFAULT_SELECTED_THRESHOLD_PATH,
+) -> tuple[float, float]:
+    """Load and validate saved temperature scaling and decision threshold settings.
+
+    Args:
+        scaler_path: Path to ``temperature_scaler.json``.
+        threshold_path: Path to ``selected_threshold.json``.
+
+    Returns:
+        ``(temperature, selected_threshold)``
+    """
+    scaler_file = Path(scaler_path)
+    threshold_file = Path(threshold_path)
+
+    if not scaler_file.is_file():
+        raise FileNotFoundError(f"Temperature scaler file not found: {scaler_file}")
+    if not threshold_file.is_file():
+        raise FileNotFoundError(f"Selected threshold file not found: {threshold_file}")
+
+    try:
+        scaler = TemperatureScaler.load(scaler_file)
+    except Exception as exc:
+        raise ValueError(f"Invalid temperature scaler file {scaler_file}: {exc}") from exc
+
+    temperature = float(scaler.temperature)
+    if not np.isfinite(temperature) or temperature <= 0.0:
+        raise ValueError(f"Loaded temperature must be finite and > 0, got {temperature!r}")
+
+    try:
+        threshold_data = json.loads(threshold_file.read_text(encoding="utf-8"))
+    except Exception as exc:
+        raise ValueError(f"Invalid JSON in threshold file {threshold_file}: {exc}") from exc
+
+    if not isinstance(threshold_data, dict) or "selected_threshold" not in threshold_data:
+        raise ValueError(f"Missing 'selected_threshold' key in {threshold_file}")
+
+    raw_threshold = threshold_data["selected_threshold"]
+    if isinstance(raw_threshold, bool) or not isinstance(raw_threshold, (int, float)):
+        raise ValueError(f"selected_threshold must be a number, got {raw_threshold!r}")
+
+    threshold = float(raw_threshold)
+    if not np.isfinite(threshold) or not (0.0 <= threshold <= 1.0):
+        raise ValueError(
+            f"selected_threshold must be finite and in [0.0, 1.0], got {threshold!r}"
+        )
+
+    return temperature, threshold
 
 
 def extract_logits_and_predictions(
@@ -98,8 +163,11 @@ def predict_bert_sentiment(
     apply_cleaning: bool = True,
     max_length: int = DEFAULT_MAX_SEQ_LENGTH,
     batch_size: int = 16,
-    temperature: float = 1.0,
+    temperature: float | None = None,
     threshold: float | None = None,
+    use_calibration: bool = False,
+    scaler_path: Path | str = DEFAULT_TEMPERATURE_SCALER_PATH,
+    threshold_path: Path | str = DEFAULT_SELECTED_THRESHOLD_PATH,
 ) -> list[dict[str, Any]]:
     """Predict sentiment for raw or cleaned review strings using a saved BERT checkpoint.
 
@@ -110,13 +178,30 @@ def predict_bert_sentiment(
         apply_cleaning: Whether to apply ``clean_text()`` before tokenization.
         max_length: Maximum WordPiece sequence length.
         batch_size: Inference batch size.
-        temperature: Positive temperature divisor applied to logits before softmax.
-        threshold: Optional positive-class probability threshold (defaults to argmax).
+        temperature: Optional positive temperature divisor override. Defaults to ``1.0``
+            when ``use_calibration=False``, or the saved temperature when ``True``.
+        threshold: Optional positive-class probability threshold override. Defaults to
+            ``0.50`` when ``use_calibration=False``, or the saved threshold when ``True``.
+        use_calibration: If ``True``, load saved temperature and threshold settings
+            (unless explicitly overridden) and mark predictions as calibrated.
+        scaler_path: Path to ``temperature_scaler.json`` when ``use_calibration=True``.
+        threshold_path: Path to ``selected_threshold.json`` when ``use_calibration=True``.
     """
-    if temperature <= 0.0:
-        raise ValueError(f"temperature must be > 0, got {temperature}")
-    if threshold is not None and not (0.0 <= threshold <= 1.0):
-        raise ValueError(f"threshold must be in [0.0, 1.0], got {threshold}")
+    if use_calibration:
+        loaded_temp, loaded_thr = load_calibration_settings(
+            scaler_path=scaler_path,
+            threshold_path=threshold_path,
+        )
+        eff_temperature = float(temperature) if temperature is not None else loaded_temp
+        eff_threshold = float(threshold) if threshold is not None else loaded_thr
+    else:
+        eff_temperature = float(temperature) if temperature is not None else 1.0
+        eff_threshold = float(threshold) if threshold is not None else 0.50
+
+    if not np.isfinite(eff_temperature) or eff_temperature <= 0.0:
+        raise ValueError(f"temperature must be finite and > 0, got {eff_temperature}")
+    if not np.isfinite(eff_threshold) or not (0.0 <= eff_threshold <= 1.0):
+        raise ValueError(f"threshold must be finite and in [0.0, 1.0], got {eff_threshold}")
     if batch_size < 1:
         raise ValueError(f"batch_size must be >= 1, got {batch_size}")
 
@@ -155,27 +240,28 @@ def predict_bert_sentiment(
                 for k, v in encoded.items()
             }
             logits = model(**inputs).logits
-            scaled_logits = logits / float(temperature)
+            scaled_logits = logits / eff_temperature
             probs = torch.softmax(scaled_logits, dim=-1)
 
             logits_np = logits.detach().cpu().numpy()
             probs_np = probs.detach().cpu().numpy()
 
             for logit_row, prob_row in zip(logits_np, probs_np):
-                pos_prob = float(prob_row[1])
                 neg_prob = float(prob_row[0])
-                if threshold is not None:
-                    pred = int(pos_prob >= threshold)
-                else:
-                    pred = int(np.argmax(prob_row))
+                pos_prob = float(prob_row[1])
+                pred = int(pos_prob >= eff_threshold)
+                predicted_prob = pos_prob if pred == 1 else neg_prob
                 results.append(
                     {
                         "label": pred,
                         "sentiment": LABEL_TO_TEXT[pred],
                         "negative_probability": neg_prob,
                         "positive_probability": pos_prob,
-                        "confidence": float(max(neg_prob, pos_prob)),
+                        "confidence": float(predicted_prob),
                         "logits": [float(logit_row[0]), float(logit_row[1])],
+                        "is_calibrated": bool(use_calibration),
+                        "temperature": float(eff_temperature),
+                        "applied_threshold": float(eff_threshold),
                     }
                 )
 

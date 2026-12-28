@@ -95,3 +95,46 @@ bert-text-classification/
    - Build FastAPI inference endpoints, create a Streamlit interactive UI, and add automated tests.
 8. **Step 8 – Final Documentation & Reporting**
    - Consolidate findings, visual reports, and deployment instructions.
+
+## Phase 8: Confidence Calibration, Threshold Optimization & Calibrated Inference
+
+Phase 8 calibrated the fine-tuned `bert-base-uncased` checkpoint (`models/bert/best_checkpoint/`, Epoch 3) on the `4,956`-sample IMDb validation split (`data/processed/phase4/validation.parquet`) without retraining or accessing the official IMDb test set.
+
+### Methodology & Selected Parameters
+- **Temperature Scaling**: Learned scalar `T = 2.1930951897198234` via deterministic L-BFGS minimizing validation NLL (`experiments/bert/phase8_calibration/temperature_scaling/temperature_scaler.json`).
+- **Threshold Optimization**: Swept `[0.10, 0.90]` (step `0.01`) on calibrated probabilities and selected `0.43` by maximum validation F1 (`experiments/bert/phase8_calibration/threshold_optimization/selected_threshold.json`).
+
+### Validation Results Comparison (`4,956` Samples)
+
+| Metric | Config A (`T=1.0, thr=0.50`) | Config B (`T=2.1931, thr=0.50`) | Config C (`T=2.1931, thr=0.43`) |
+| --- | ---: | ---: | ---: |
+| Accuracy | `0.914245` | `0.914245` | `0.915658` |
+| Precision | `0.906940` | `0.906940` | `0.904650` |
+| Recall | `0.924066` | `0.924066` | `0.930092` |
+| F1-score | `0.915423` | `0.915423` | `0.917195` |
+| ROC-AUC | `0.971531` | `0.971531` | `0.971531` |
+| ECE (15 bins) | `0.075429` | `0.052465` | `0.052465` |
+| Brier Score | `0.079007` | `0.069166` | `0.069166` |
+| Log Loss / NLL | `0.376055` | `0.245389` | `0.245389` |
+
+*(Note: Temperature and threshold were selected on validation data only; independent test-set evaluation remains future work.)*
+
+### Running Inference
+
+```python
+from src.models.bert.predictor import predict_bert_sentiment
+
+# Baseline inference (T=1.0, threshold=0.50)
+baseline = predict_bert_sentiment("The movie was fantastic!", use_calibration=False)
+
+# Calibrated inference (T=2.193095..., threshold=0.43)
+calibrated = predict_bert_sentiment("The movie was fantastic!", use_calibration=True)
+```
+
+### Phase 8 Reports & Testing
+- [Phase 8 Technical Report](reports/phase8_calibration_and_inference_report.md)
+- [Calibration Methodology](reports/phase8_calibration_methodology.md)
+- [Inference Usage Guide](reports/phase8_inference_usage.md)
+- [Artifact Inventory](reports/phase8_artifact_inventory.md)
+- [Phase 8 Completion Summary](reports/PHASE8_COMPLETION_SUMMARY.md)
+- Run tests: `.venv/bin/python -m pytest -q` (`153 passed`)
