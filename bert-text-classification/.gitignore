@@ -94,6 +94,8 @@ experiments/*
 # Generated portable bundles
 artifacts/
 pre-trained/
+node_modules/
+dist/
 wandb/
 mlruns/
 runs/
