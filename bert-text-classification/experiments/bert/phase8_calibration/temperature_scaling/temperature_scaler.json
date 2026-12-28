@@ -1,0 +1,18 @@
+{
+  "temperature": 2.1930951897198234,
+  "is_fitted": true,
+  "optimization": {
+    "optimizer": "LBFGS",
+    "line_search": "strong_wolfe",
+    "max_iter": 100,
+    "lr": 0.05,
+    "num_closure_evals": 31,
+    "initial_temperature": 1.0,
+    "learned_temperature": 2.1930951897198234,
+    "nll_before": 0.37605484815575835,
+    "nll_after": 0.245389424232038,
+    "nll_reduction": 0.13066542392372035,
+    "converged": true,
+    "num_samples": 4956
+  }
+}

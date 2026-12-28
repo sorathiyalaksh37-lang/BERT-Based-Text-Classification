@@ -1,0 +1,33 @@
+{
+  "selected_threshold": 0.43,
+  "selection_criterion": "max_validation_f1_with_precision_then_closeness_to_0.50_tiebreak",
+  "validation_only": true,
+  "default_threshold_metrics": {
+    "threshold": 0.5,
+    "accuracy": 0.9142453591606134,
+    "precision": 0.9069400630914827,
+    "recall": 0.9240658899156288,
+    "f1": 0.9154228855721394,
+    "specificity": 0.9043372517227402,
+    "fpr": 0.09566274827725983,
+    "fnr": 0.07593411008437123,
+    "tn": 2231,
+    "fp": 236,
+    "fn": 189,
+    "tp": 2300
+  },
+  "selected_threshold_metrics": {
+    "threshold": 0.43,
+    "accuracy": 0.9156577885391445,
+    "precision": 0.9046502540054708,
+    "recall": 0.9300924065889916,
+    "f1": 0.9171949286846276,
+    "specificity": 0.9010944466963924,
+    "fpr": 0.09890555330360762,
+    "fnr": 0.06990759341100844,
+    "tn": 2223,
+    "fp": 244,
+    "fn": 174,
+    "tp": 2315
+  }
+}
