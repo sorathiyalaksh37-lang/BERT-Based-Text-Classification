@@ -76,6 +76,18 @@ Request body:
 ```
 Response body includes `count`, `results` (list of single prediction objects), and `total_latency_ms`.
 
+### `POST /api/v1/explain`
+Request body:
+```json
+{
+  "text": "I absolutely loved this movie. The acting was excellent!",
+  "use_calibration": true,
+  "method": "integrated_gradients",
+  "n_steps": 16
+}
+```
+Response body includes `sentiment`, `positive_probability`, `negative_probability`, `confidence`, `tokens` (`token`, `score`, `contribution`), `top_positive_tokens`, `top_negative_tokens`, `truncated`, `latency_ms`, and `limitation_note`.
+
 ## Running Backend Tests
 
 ```bash

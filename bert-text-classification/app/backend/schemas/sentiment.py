@@ -172,3 +172,85 @@ class ModelInfoResponse(BaseModel):
     default_temperature: float
     default_threshold: float
     validation_summary: Optional[dict[str, Any]] = None
+
+
+VALID_EXPLAIN_METHODS = ("integrated_gradients", "gradient_x_input")
+
+
+class ExplainRequest(BaseModel):
+    """Single-review explainability request."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(..., description="Movie review text to explain.")
+    use_calibration: bool = Field(
+        default=True,
+        description="Explain the calibrated prediction (or baseline if false).",
+    )
+    apply_cleaning: bool = Field(
+        default=True,
+        description="Apply conservative HTML/whitespace preprocessing before tokenization.",
+    )
+    temperature: Optional[float] = Field(
+        default=None,
+        description="Optional positive temperature override.",
+    )
+    threshold: Optional[float] = Field(
+        default=None,
+        description="Optional positive-class decision threshold override in [0, 1].",
+    )
+    method: Literal["integrated_gradients", "gradient_x_input"] = Field(
+        default="integrated_gradients",
+        description="Token attribution method.",
+    )
+    n_steps: int = Field(
+        default=16,
+        ge=2,
+        le=64,
+        description="Number of integration steps for Integrated Gradients.",
+    )
+
+    @field_validator("text")
+    @classmethod
+    def check_text(cls, v: str) -> str:
+        return _validate_review_text(v)
+
+    @field_validator("temperature")
+    @classmethod
+    def check_temperature(cls, v: Optional[float]) -> Optional[float]:
+        return _validate_temperature(v)
+
+    @field_validator("threshold")
+    @classmethod
+    def check_threshold(cls, v: Optional[float]) -> Optional[float]:
+        return _validate_threshold(v)
+
+
+class TokenAttribution(BaseModel):
+    """Attribution score for a single word or token."""
+
+    token: str
+    score: float
+    contribution: Literal["positive", "negative", "neutral"]
+
+
+class ExplainResponse(BaseModel):
+    """Token attribution explanation for a single movie review."""
+
+    text: str
+    label: Literal[0, 1]
+    sentiment: Literal["NEGATIVE", "POSITIVE"]
+    negative_probability: float
+    positive_probability: float
+    confidence: float
+    is_calibrated: bool
+    temperature: float
+    applied_threshold: float
+    method: Literal["integrated_gradients", "gradient_x_input"]
+    truncated: bool
+    token_count: int
+    tokens: list[TokenAttribution]
+    top_positive_tokens: list[TokenAttribution]
+    top_negative_tokens: list[TokenAttribution]
+    latency_ms: float
+    limitation_note: str

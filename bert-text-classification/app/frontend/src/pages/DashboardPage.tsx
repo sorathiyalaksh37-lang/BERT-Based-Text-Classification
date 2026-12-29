@@ -1,26 +1,33 @@
 import {
   AlertTriangle,
+  Award,
+  CheckCircle2,
   Cpu,
   Gauge,
+  History,
   Server,
   ShieldCheck,
   SlidersHorizontal,
+  Target,
+  TrendingUp,
 } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { MetricCard } from '../components/MetricCard';
+import { SentimentDistributionChart } from '../components/SentimentDistributionChart';
 import { StatusBadge } from '../components/StatusBadge';
 import { APP_CONFIG, PHASE8_VALIDATION_COMPARISON } from '../config/constants';
-import type { HealthStatus, ModelInfoResponse } from '../types/sentiment';
+import type { HealthStatus, HistoryEntry, ModelInfoResponse } from '../types/sentiment';
 import { formatMetric, formatPercent } from '../utils/formatters';
 
 interface DashboardPageProps {
   health: HealthStatus | null;
   modelInfo: ModelInfoResponse | null;
+  history: HistoryEntry[];
   loading: boolean;
   error: string | null;
 }
 
-export function DashboardPage({ health, modelInfo, loading, error }: DashboardPageProps) {
+export function DashboardPage({ health, modelInfo, history, loading, error }: DashboardPageProps) {
   const isReady = health?.status === 'ok';
   const defaultTemp = modelInfo?.default_temperature ?? APP_CONFIG.defaultTemperature;
   const defaultThr = modelInfo?.default_threshold ?? APP_CONFIG.defaultThreshold;
@@ -89,6 +96,24 @@ export function DashboardPage({ health, modelInfo, loading, error }: DashboardPa
         />
       </div>
 
+      {/* Validation Metrics Section (explicitly separated from live session stats) */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+            Fine-Tuned Model Validation Metrics (Best Epoch 3, n = 4,956)
+          </h3>
+          <StatusBadge tone="slate">Validation Set Only</StatusBadge>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+          <MetricCard label="Accuracy" value={formatPercent(0.914245)} subtext="Config A/B (thr=0.50)" icon={CheckCircle2} accent="emerald" />
+          <MetricCard label="Precision" value={formatPercent(0.90694)} subtext="Validation split" icon={Target} />
+          <MetricCard label="Recall" value={formatPercent(0.924066)} subtext="Validation split" icon={TrendingUp} />
+          <MetricCard label="F1-Score" value="0.915423" subtext="0.917195 @ thr=0.43" icon={Award} accent="emerald" />
+          <MetricCard label="ROC-AUC" value="0.971531" subtext="Continuous probs" icon={Gauge} />
+          <MetricCard label="PR-AUC" value="0.971285" subtext="Continuous probs" icon={Gauge} />
+        </div>
+      </div>
+
       <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -152,6 +177,49 @@ export function DashboardPage({ health, modelInfo, loading, error }: DashboardPa
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Live Session Prediction Activity (only shown when real predictions exist) */}
+      <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold uppercase tracking-wider text-slate-300">
+            Live Browser Session Activity
+          </h3>
+          <StatusBadge tone="indigo">Session-Only ({history.length})</StatusBadge>
+        </div>
+        {history.length === 0 ? (
+          <div className="flex items-center gap-3 rounded-xl border border-dashed border-slate-800 bg-slate-900/40 p-5 text-xs text-slate-400">
+            <History className="h-4 w-4 shrink-0 text-slate-500" />
+            <span>
+              No live predictions recorded in this browser session yet. Analyze a review or batch to populate live sentiment distribution and recent activity.
+            </span>
+          </div>
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-2">
+            <SentimentDistributionChart
+              positiveCount={history.filter((h) => h.result.label === 1).length}
+              negativeCount={history.filter((h) => h.result.label === 0).length}
+              title="Live Session Sentiment Distribution"
+              subtitle={`Across ${history.length} session prediction(s)`}
+            />
+            <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+              <h4 className="text-sm font-semibold text-slate-100">Recent Session Predictions</h4>
+              <ul className="mt-3 divide-y divide-slate-800/80 text-xs">
+                {history.slice(0, 4).map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-3 py-2">
+                    <span className="truncate text-slate-300">{item.textPreview}</span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <StatusBadge tone={item.result.label === 1 ? 'emerald' : 'rose'}>
+                        {item.result.sentiment}
+                      </StatusBadge>
+                      <span className="text-slate-400">{formatPercent(item.result.confidence)}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

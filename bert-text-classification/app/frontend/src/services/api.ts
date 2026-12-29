@@ -3,6 +3,8 @@ import { APP_CONFIG } from '../config/constants';
 import type {
   BatchPredictRequestPayload,
   BatchPredictResponse,
+  ExplainRequestPayload,
+  ExplainResponse,
   HealthStatus,
   ModelInfoResponse,
   PredictRequestPayload,
@@ -59,5 +61,12 @@ export async function predictBatchReviews(
   payload: BatchPredictRequestPayload
 ): Promise<BatchPredictResponse> {
   const { data } = await apiClient.post<BatchPredictResponse>('/predict/batch', payload);
+  return data;
+}
+
+export async function explainReview(
+  payload: ExplainRequestPayload
+): Promise<ExplainResponse> {
+  const { data } = await apiClient.post<ExplainResponse>('/explain', payload);
   return data;
 }

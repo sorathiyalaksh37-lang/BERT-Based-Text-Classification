@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { AlertCircle, Loader2, Sparkles } from 'lucide-react';
+import { AlertCircle, Lightbulb, Loader2, Sparkles } from 'lucide-react';
+import { ExplanationPanel } from '../components/ExplanationPanel';
 import { PredictionResultCard } from '../components/PredictionResultCard';
 import { APP_CONFIG } from '../config/constants';
-import { extractApiError, predictSingleReview } from '../services/api';
-import type { PredictionResult } from '../types/sentiment';
+import { explainReview, extractApiError, predictSingleReview } from '../services/api';
+import type { ExplainResponse, PredictionResult } from '../types/sentiment';
 
 interface SingleReviewPageProps {
   onRecordHistory: (text: string, result: PredictionResult) => void;
@@ -32,6 +33,9 @@ export function SingleReviewPage({ onRecordHistory }: SingleReviewPageProps) {
   const [error, setError] = useState<string | null>(null);
   const [calibratedResult, setCalibratedResult] = useState<PredictionResult | null>(null);
   const [baselineResult, setBaselineResult] = useState<PredictionResult | null>(null);
+  const [explanation, setExplanation] = useState<ExplainResponse | null>(null);
+  const [explainLoading, setExplainLoading] = useState(false);
+  const [explainError, setExplainError] = useState<string | null>(null);
 
   const charCount = text.length;
   const isTooLong = charCount > APP_CONFIG.maxTextChars;
@@ -45,6 +49,8 @@ export function SingleReviewPage({ onRecordHistory }: SingleReviewPageProps) {
     setError(null);
     setCalibratedResult(null);
     setBaselineResult(null);
+    setExplanation(null);
+    setExplainError(null);
 
     try {
       if (compareModes) {
@@ -68,6 +74,25 @@ export function SingleReviewPage({ onRecordHistory }: SingleReviewPageProps) {
       setError(extractApiError(err));
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleExplain() {
+    if (!canSubmit || explainLoading) return;
+    setExplainLoading(true);
+    setExplainError(null);
+    try {
+      const targetCal = compareModes ? true : useCalibration;
+      const exp = await explainReview({
+        text,
+        use_calibration: targetCal,
+        method: 'integrated_gradients',
+      });
+      setExplanation(exp);
+    } catch (err) {
+      setExplainError(extractApiError(err));
+    } finally {
+      setExplainLoading(false);
     }
   }
 
@@ -142,14 +167,25 @@ export function SingleReviewPage({ onRecordHistory }: SingleReviewPageProps) {
             )}
           </div>
 
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
-            {loading ? 'Analyzing...' : 'Analyze Sentiment'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={!canSubmit}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}
+              {loading ? 'Analyzing...' : 'Analyze Sentiment'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExplain()}
+              disabled={!canSubmit || explainLoading}
+              className="inline-flex items-center gap-2 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-4 py-2 text-sm font-medium text-indigo-300 hover:bg-indigo-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {explainLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lightbulb className="h-4 w-4" />}
+              {explainLoading ? 'Explaining...' : 'Explain Prediction'}
+            </button>
+          </div>
         </div>
       </form>
 
@@ -161,21 +197,56 @@ export function SingleReviewPage({ onRecordHistory }: SingleReviewPageProps) {
       )}
 
       {(calibratedResult || baselineResult) && (
-        <div className={`grid gap-6 ${calibratedResult && baselineResult ? 'lg:grid-cols-2' : ''}`}>
-          {calibratedResult && (
-            <PredictionResultCard
-              title="Calibrated BERT (T=2.1931, thr=0.43)"
-              result={calibratedResult}
-            />
+        <div className="space-y-4">
+          {calibratedResult && baselineResult && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-500/25 bg-indigo-500/5 px-4 py-3 text-xs text-slate-300">
+              <span>
+                Probability Sum Check:{' '}
+                <strong className="text-slate-100">
+                  {((calibratedResult.positive_probability + calibratedResult.negative_probability) * 100).toFixed(2)}%
+                </strong>
+              </span>
+              <span>
+                Confidence Adjustment (Baseline → Calibrated):{' '}
+                <strong className="text-indigo-300">
+                  {(baselineResult.confidence * 100).toFixed(2)}% → {(calibratedResult.confidence * 100).toFixed(2)}%
+                </strong>
+              </span>
+              <span>
+                Predicted Class:{' '}
+                <strong className="text-slate-100">
+                  {calibratedResult.sentiment === baselineResult.sentiment
+                    ? `Agreed (${calibratedResult.sentiment})`
+                    : `Shifted (${baselineResult.sentiment} → ${calibratedResult.sentiment})`}
+                </strong>
+              </span>
+            </div>
           )}
-          {baselineResult && (
-            <PredictionResultCard
-              title="Baseline BERT (T=1.0, thr=0.50)"
-              result={baselineResult}
-            />
-          )}
+          <div className={`grid gap-6 ${calibratedResult && baselineResult ? 'lg:grid-cols-2' : ''}`}>
+            {calibratedResult && (
+              <PredictionResultCard
+                title="Calibrated BERT (T=2.1931, thr=0.43)"
+                result={calibratedResult}
+              />
+            )}
+            {baselineResult && (
+              <PredictionResultCard
+                title="Baseline BERT (T=1.0, thr=0.50)"
+                result={baselineResult}
+              />
+            )}
+          </div>
         </div>
       )}
+
+      {explainError && (
+        <div className="flex items-start gap-3 rounded-xl border border-rose-500/30 bg-rose-500/10 p-4 text-sm text-rose-200">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-400" />
+          <p>{explainError}</p>
+        </div>
+      )}
+
+      {explanation && <ExplanationPanel explanation={explanation} />}
     </div>
   );
 }

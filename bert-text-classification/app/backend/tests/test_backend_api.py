@@ -353,3 +353,114 @@ def test_concurrent_requests_and_health_responsiveness(
             assert sentiment in ("POSITIVE", "NEGATIVE")
             assert h_code == 200
             assert h_status == "ok"
+
+
+class _ExplainMockBert(torch.nn.Module):
+    def __init__(self) -> None:
+        super().__init__()
+        self.emb = torch.nn.Embedding(16, 8)
+        self.head = torch.nn.Linear(8, 2)
+
+    def get_input_embeddings(self) -> torch.nn.Embedding:
+        return self.emb
+
+    def forward(
+        self,
+        input_ids: torch.Tensor | None = None,
+        inputs_embeds: torch.Tensor | None = None,
+        **kwargs: torch.Tensor,
+    ) -> SimpleNamespace:
+        x = inputs_embeds if inputs_embeds is not None else self.emb(input_ids)
+        pooled = x.mean(dim=1)
+        return SimpleNamespace(logits=self.head(pooled))
+
+
+class _ExplainMockTokenizer:
+    all_special_tokens = ["[CLS]", "[SEP]", "[PAD]"]
+
+    def __call__(self, text: str, truncation: bool = True, max_length: int = 256, **kwargs):
+        words = text.split()
+        # Simulate WordPiece split on "fantastic" -> ["fant", "##astic"]
+        tokens = ["[CLS]"]
+        for w in words:
+            if w.lower() == "fantastic":
+                tokens.extend(["fant", "##astic"])
+            else:
+                tokens.append(w.lower())
+        tokens.append("[SEP]")
+        if truncation:
+            tokens = tokens[:max_length]
+        self._last_tokens = tokens
+        ids = [(i % 12) + 3 for i in range(len(tokens))]
+        return {
+            "input_ids": ids,
+            "attention_mask": [1] * len(ids),
+            "token_type_ids": [0] * len(ids),
+        }
+
+    def convert_ids_to_tokens(self, ids: list[int]) -> list[str]:
+        return self._last_tokens[: len(ids)]
+
+
+def test_explain_endpoint_calibrated_baseline_and_validation(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    scaler_file = tmp_path / "temperature_scaler.json"
+    thr_file = tmp_path / "selected_threshold.json"
+    scaler_file.write_text(json.dumps({"temperature": 2.0, "is_fitted": True}), encoding="utf-8")
+    thr_file.write_text(json.dumps({"selected_threshold": 0.43}), encoding="utf-8")
+
+    mock_model = _ExplainMockBert()
+    mock_tok = _ExplainMockTokenizer()
+    monkeypatch.setattr(
+        svc_mod,
+        "load_best_checkpoint",
+        lambda *a, **kw: (
+            mock_model.to(kw.get("device", "cpu")),
+            mock_tok,
+            {"model_name": "bert-base-uncased", "best_epoch": 3, "num_labels": 2},
+        ),
+    )
+    settings = BackendSettings(
+        checkpoint_dir=tmp_path,
+        temperature_scaler_path=scaler_file,
+        selected_threshold_path=thr_file,
+        comparison_metrics_path=tmp_path / "missing_comp.json",
+    )
+    app = create_app(settings=settings)
+    with TestClient(app) as client:
+        # Calibrated IG explanation with WordPiece merging & special-token exclusion
+        r_cal = client.post(
+            "/api/v1/explain",
+            json={"text": "A fantastic movie", "use_calibration": True, "method": "integrated_gradients", "n_steps": 4},
+        )
+        assert r_cal.status_code == 200
+        body = r_cal.json()
+        assert body["is_calibrated"] is True
+        assert body["temperature"] == pytest.approx(2.0)
+        assert body["applied_threshold"] == pytest.approx(0.43)
+        assert body["method"] == "integrated_gradients"
+        token_strs = [t["token"] for t in body["tokens"]]
+        assert "[CLS]" not in token_strs and "[SEP]" not in token_strs
+        assert "fantastic" in token_strs
+        assert all(isinstance(t["score"], float) for t in body["tokens"])
+        assert "not proof of causal reasoning" in body["limitation_note"]
+
+        # Baseline gradient_x_input explanation
+        r_base = client.post(
+            "/api/v1/explain",
+            json={"text": "A terrible movie", "use_calibration": False, "method": "gradient_x_input"},
+        )
+        assert r_base.status_code == 200
+        b_body = r_base.json()
+        assert b_body["is_calibrated"] is False
+        assert b_body["temperature"] == pytest.approx(1.0)
+        assert b_body["applied_threshold"] == pytest.approx(0.50)
+
+        # Validation errors: empty, whitespace, unsupported method
+        assert client.post("/api/v1/explain", json={"text": ""}).status_code == 422
+        assert client.post("/api/v1/explain", json={"text": "   "}).status_code == 422
+        assert (
+            client.post("/api/v1/explain", json={"text": "Valid", "method": "attention_weights"}).status_code
+            == 422
+        )

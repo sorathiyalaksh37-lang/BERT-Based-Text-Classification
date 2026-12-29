@@ -53,6 +53,7 @@ export function App() {
                 <DashboardPage
                   health={health}
                   modelInfo={modelInfo}
+                  history={history}
                   loading={loading}
                   error={error}
                 />

@@ -7,12 +7,14 @@ from fastapi import APIRouter, HTTPException, Request, status
 from app.backend.schemas import (
     BatchPredictRequest,
     BatchPredictResponse,
+    ExplainRequest,
+    ExplainResponse,
     HealthResponse,
     ModelInfoResponse,
     PredictRequest,
     PredictionResponse,
 )
-from app.backend.services import CachedBertSentimentService
+from app.backend.services import BertExplainabilityService, CachedBertSentimentService
 
 router = APIRouter(tags=["sentiment"])
 
@@ -55,6 +57,34 @@ def model_info(request: Request) -> ModelInfoResponse:
         ) from exc
 
 
+@router.post("/explain", response_model=ExplainResponse)
+def explain_sentiment(payload: ExplainRequest, request: Request) -> ExplainResponse:
+    """Explain token-level sentiment contributions for a single review."""
+    svc = _get_service(request)
+    explainer = BertExplainabilityService(svc)
+    try:
+        result = explainer.explain(
+            text=payload.text,
+            use_calibration=payload.use_calibration,
+            apply_cleaning=payload.apply_cleaning,
+            temperature=payload.temperature,
+            threshold=payload.threshold,
+            method=payload.method,
+            n_steps=payload.n_steps,
+        )
+        return ExplainResponse(**result)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+
 @router.post("/predict", response_model=PredictionResponse)
 def predict_sentiment(payload: PredictRequest, request: Request) -> PredictionResponse:
     """Classify a single movie review using cached BERT inference."""
@@ -68,6 +98,34 @@ def predict_sentiment(payload: PredictRequest, request: Request) -> PredictionRe
             threshold=payload.threshold,
         )
         return PredictionResponse(**result)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post("/explain", response_model=ExplainResponse)
+def explain_sentiment(payload: ExplainRequest, request: Request) -> ExplainResponse:
+    """Explain token-level sentiment contributions for a single review."""
+    svc = _get_service(request)
+    explainer = BertExplainabilityService(svc)
+    try:
+        result = explainer.explain(
+            text=payload.text,
+            use_calibration=payload.use_calibration,
+            apply_cleaning=payload.apply_cleaning,
+            temperature=payload.temperature,
+            threshold=payload.threshold,
+            method=payload.method,
+            n_steps=payload.n_steps,
+        )
+        return ExplainResponse(**result)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
@@ -100,6 +158,34 @@ def predict_sentiment_batch(
             results=[PredictionResponse(**r) for r in results],
             total_latency_ms=total_ms,
         )
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=str(exc),
+        ) from exc
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+
+
+@router.post("/explain", response_model=ExplainResponse)
+def explain_sentiment(payload: ExplainRequest, request: Request) -> ExplainResponse:
+    """Explain token-level sentiment contributions for a single review."""
+    svc = _get_service(request)
+    explainer = BertExplainabilityService(svc)
+    try:
+        result = explainer.explain(
+            text=payload.text,
+            use_calibration=payload.use_calibration,
+            apply_cleaning=payload.apply_cleaning,
+            temperature=payload.temperature,
+            threshold=payload.threshold,
+            method=payload.method,
+            n_steps=payload.n_steps,
+        )
+        return ExplainResponse(**result)
     except ValueError as exc:
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

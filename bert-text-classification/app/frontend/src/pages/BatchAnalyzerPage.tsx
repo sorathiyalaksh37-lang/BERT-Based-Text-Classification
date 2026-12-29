@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { AlertCircle, Layers, Loader2 } from 'lucide-react';
+import { SentimentDistributionChart } from '../components/SentimentDistributionChart';
 import { StatusBadge } from '../components/StatusBadge';
 import { APP_CONFIG } from '../config/constants';
 import { extractApiError, predictBatchReviews } from '../services/api';
@@ -122,17 +123,28 @@ export function BatchAnalyzerPage({ onRecordHistory }: BatchAnalyzerPageProps) {
       )}
 
       {response && (
-        <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <StatusBadge tone="slate">Total: {response.count}</StatusBadge>
-              <StatusBadge tone="emerald">Positive: {posCount}</StatusBadge>
-              <StatusBadge tone="rose">Negative: {negCount}</StatusBadge>
+        <div className="space-y-4">
+          <SentimentDistributionChart
+            positiveCount={posCount}
+            negativeCount={negCount}
+            title="Batch Sentiment Distribution"
+            subtitle={`Computed from ${response.count} live API predictions (total latency ${response.total_latency_ms.toFixed(2)} ms)`}
+          />
+          <div className="space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusBadge tone="slate">Total: {response.count}</StatusBadge>
+                <StatusBadge tone="emerald">
+                  Positive: {posCount} ({((posCount / Math.max(response.count, 1)) * 100).toFixed(1)}%)
+                </StatusBadge>
+                <StatusBadge tone="rose">
+                  Negative: {negCount} ({((negCount / Math.max(response.count, 1)) * 100).toFixed(1)}%)
+                </StatusBadge>
+              </div>
+              <span className="text-xs text-slate-400">
+                Total latency: <strong className="text-slate-200">{response.total_latency_ms.toFixed(2)} ms</strong>
+              </span>
             </div>
-            <span className="text-xs text-slate-400">
-              Total latency: <strong className="text-slate-200">{response.total_latency_ms.toFixed(2)} ms</strong>
-            </span>
-          </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs text-slate-300">
@@ -171,6 +183,7 @@ export function BatchAnalyzerPage({ onRecordHistory }: BatchAnalyzerPageProps) {
                 ))}
               </tbody>
             </table>
+          </div>
           </div>
         </div>
       )}

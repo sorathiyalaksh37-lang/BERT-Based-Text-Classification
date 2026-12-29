@@ -34,10 +34,16 @@ export function CalibrationInsightsPage() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <MetricCard label="Learned Temperature" value="2.193095" subtext="Minimized validation NLL" />
-        <MetricCard label="Selected Threshold" value="0.43" subtext="Maximized validation F1 (0.9172)" accent="emerald" />
-        <MetricCard label="ECE Improvement" value="0.0754 → 0.0525" subtext="-0.0230 (-30.4%)" accent="emerald" />
-        <MetricCard label="Log Loss Improvement" value="0.3761 → 0.2454" subtext="-0.1307 (-34.7%)" accent="emerald" />
+        <MetricCard label="Original Temperature" value="1.0000" subtext="Uncalibrated baseline logits" accent="slate" />
+        <MetricCard label="Calibrated Temperature" value="2.193095" subtext="Minimized validation NLL" />
+        <MetricCard label="Original Threshold" value="0.50" subtext="Default argmax boundary" accent="slate" />
+        <MetricCard label="Optimized Threshold" value="0.43" subtext="Maximized validation F1 (0.9172)" accent="emerald" />
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <MetricCard label="ECE (15 Bins)" value="0.0754 → 0.0525" subtext="-0.0230 (-30.4% calibration error)" accent="emerald" />
+        <MetricCard label="Brier Score" value="0.0790 → 0.0692" subtext="-0.0098 improvement" accent="emerald" />
+        <MetricCard label="Log Loss / NLL" value="0.3761 → 0.2454" subtext="-0.1307 (-34.7% improvement)" accent="emerald" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -82,11 +88,19 @@ export function CalibrationInsightsPage() {
         </div>
       </div>
 
-      <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-sm leading-relaxed text-slate-300">
-        <h3 className="text-base font-semibold text-slate-100">How Temperature Scaling Works</h3>
-        <p className="mt-2">
-          Fine-tuned BERT logits <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">z</code> are divided by the scalar temperature <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">T = 2.193095</code> before applying softmax: <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">softmax(z / T)</code>. This softens overconfident probabilities (mean confidence <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">0.9876 → 0.9256</code>) without modifying BERT weights or changing argmax ranking.
-        </p>
+      <div className="grid gap-6 md:grid-cols-2">
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-sm leading-relaxed text-slate-300">
+          <h3 className="text-base font-semibold text-slate-100">How Temperature Scaling Works</h3>
+          <p className="mt-2">
+            Fine-tuned BERT logits <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">z</code> are divided by scalar temperature <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">T = 2.193095</code> before softmax: <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">softmax(z / T)</code>. This softens overconfident probabilities (mean confidence <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">0.9876 → 0.9256</code>) without altering BERT weights or argmax ranking.
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-5 text-sm leading-relaxed text-slate-300">
+          <h3 className="text-base font-semibold text-slate-100">How Threshold Optimization Works</h3>
+          <p className="mt-2">
+            Sweeping thresholds from <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">0.10</code> to <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">0.90</code> on calibrated validation probabilities selected <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">0.43</code> for maximum validation F1 (<code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs">0.9154 → 0.9172</code>), trading a small precision shift for higher recall without changing probability calibration.
+          </p>
+        </div>
       </div>
     </div>
   );

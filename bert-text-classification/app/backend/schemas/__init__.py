@@ -5,10 +5,13 @@ from app.backend.schemas.sentiment import (
     MAX_TEXT_CHARS,
     BatchPredictRequest,
     BatchPredictResponse,
+    ExplainRequest,
+    ExplainResponse,
     HealthResponse,
     ModelInfoResponse,
     PredictRequest,
     PredictionResponse,
+    TokenAttribution,
 )
 
 __all__ = [
@@ -16,8 +19,11 @@ __all__ = [
     "MAX_TEXT_CHARS",
     "BatchPredictRequest",
     "BatchPredictResponse",
+    "ExplainRequest",
+    "ExplainResponse",
     "HealthResponse",
     "ModelInfoResponse",
     "PredictRequest",
     "PredictionResponse",
+    "TokenAttribution",
 ]
